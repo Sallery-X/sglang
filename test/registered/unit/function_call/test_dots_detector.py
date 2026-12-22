@@ -20,6 +20,30 @@ def _tool(name: str, properties: dict) -> Tool:
 
 
 class TestDotsToolDetector(unittest.TestCase):
+    def test_preserves_string_whitespace_inside_template_newlines(self):
+        tools = [
+            _tool("edit", {"old": {"type": "string"}, "flag": {"type": "boolean"}})
+        ]
+        for value in ("    if x:\n        return 1\n", "  ", "\nline\n"):
+            with self.subTest(value=value):
+                text = (
+                    '<dots_function_call><invoke name="edit">'
+                    f'<parameter name="old">\n{value}\n</parameter>'
+                    '<parameter name="flag"> true </parameter>'
+                    "</invoke></dots_function_call>"
+                )
+                calls = DotsToolDetector().detect_and_parse(text, tools).calls
+                expected = {"old": value, "flag": True}
+                self.assertEqual(json.loads(calls[0].parameters), expected)
+
+                detector = DotsToolDetector()
+                args = "".join(
+                    call.parameters
+                    for chunk in text
+                    for call in detector.parse_streaming_increment(chunk, tools).calls
+                )
+                self.assertEqual(json.loads(args), expected)
+
     def test_streaming_buffers_partial_marker_and_emits_all_complete_calls(self):
         tools = [_tool("search", {"query": {"type": "string"}})]
         detector = DotsToolDetector()
